@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Android Pixel Studio 16x16 - Switch Edition</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #073042;
+      color: #ffffff;
+      font-family: 'Roboto', 'Segoe UI', Arial, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: none;
+    }
+    header {
+      background: #041e29;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #165b75;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      color: #3ddc84;
+    }
+    #model-select {
+      background: #0d475c;
+      color: #fff;
+      border: 2px solid #3ddc84;
+      padding: 8px 14px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    #main {
+      flex: 1;
+      display: flex;
+      padding: 16px;
+      gap: 20px;
+      align-items: center;
+      justify-content: center;
+    }
+    #grid-container {
+      background: #0b3d52;
+      padding: 12px;
+      border-radius: 14px;
+      border: 3px solid #165b75;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    #pixel-grid {
+      display: grid;
+      grid-template-columns: repeat(16, 30px);
+      grid-template-rows: repeat(16, 30px);
+      background: #ffffff;
+      border: 2px solid #041e29;
+      touch-action: none;
+    }
+    .pixel {
+      width: 30px;
+      height: 30px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      position: relative;
+      cursor: pointer;
+    }
+    .pixel.guide::after {
+      content: '';
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background: rgba(7, 48, 66, 0.22);
+      pointer-events: none;
+    }
+    .pixel.colored.guide::after {
+      display: none;
+    }
+    #sidebar {
+      width: 340px;
+      background: #0b3d52;
+      padding: 18px;
+      border-radius: 14px;
+      border: 2px solid #165b75;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .section-title {
+      font-size: 14px;
+      color: #8ce9b5;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    #palette {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+    .swatch {
+      height: 44px;
+      border-radius: 10px;
+      border: 3px solid transparent;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .swatch.active {
+      border-color: #ffffff;
+      transform: scale(1.1);
+      box-shadow: 0 0 12px rgba(255,255,255,0.7);
+    }
+    .tool-row {
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      flex: 1;
+      background: #0d475c;
+      color: #fff;
+      border: 2px solid #3ddc84;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn.active {
+      background: #3ddc84;
+      color: #073042;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-danger { border-color: #ff6b6b; color: #ff6b6b; }
+    .btn-save { background: #3ddc84; color: #073042; border: none; font-size: 16px; }
+    #preview-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #041e29;
+      padding: 10px 14px;
+      border-radius: 10px;
+    }
+    #mini-canvas {
+      width: 64px;
+      height: 64px;
+      background: #fff;
+      border: 2px solid #3ddc84;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🤖 Android Pixel Studio 16×16</h1>
+    <select id="model-select" onchange="loadTemplate(this.value)">
+      <option value="empty">Modèle : Grille Vierge</option>
+      <option value="bugdroid" selected>Modèle : Bugdroid Android</option>
+      <option value="wifi">Modèle : Signal Wi-Fi</option>
+      <option value="battery">Modèle : Batterie</option>
+      <option value="lock">Modèle : Cadenas Sécurité</option>
+      <option value="heart">Modèle : Cœur Favori</option>
+    </select>
+  </header>
+
+  <div id="main">
+    <div id="grid-container">
+      <div id="pixel-grid"></div>
+    </div>
+
+    <div id="sidebar">
+      <div>
+        <div class="section-title">Palette de couleurs</div>
+        <div id="palette"></div>
+      </div>
+
+      <div>
+        <div class="section-title">Outils</div>
+        <div class="tool-row">
+          <button id="tool-brush" class="btn active" onclick="setTool('brush')">🖌️ Pinceau</button>
+          <button id="tool-eraser" class="btn" onclick="setTool('eraser')">🧽 Gomme</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Actions</div>
+        <div class="tool-row" style="margin-bottom:10px;">
+          <button id="btn-guide" class="btn active" onclick="toggleGuide()">👁️ Calque : ON</button>
+          <button class="btn btn-danger" onclick="clearGrid()">🗑️ Effacer</button>
+        </div>
+        <button class="btn btn-save" style="width:100%;" onclick="fillTemplateColors()">✨ Auto-colorier le modèle</button>
+      </div>
+
+      <div id="preview-box">
+        <div>
+          <div class="section-title" style="margin:0;">Aperçu réel</div>
+          <div style="font-size:12px; color:#8ea8b5;">Icône 16×16 px</div>
+        </div>
+        <canvas id="mini-canvas" width="16" height="16"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const colors = [
+      '#3ddc84', '#073042', '#4285f4', '#ea4335', '#fbbc05',
+      '#ff7043', '#ab47bc', '#26c6da', '#78909c', '#212121'
+    ];
+
+    const templates = {
+      empty: Array(16).fill(0).map(() => Array(16).fill(0)),
+      bugdroid: [
+        [0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0],
+        [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+        [0,0,0,1,1,0,1,1,1,1,0,1,1,0,0,0],
+        [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+        [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+        [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+        [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+        [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+        [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+        [0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0],
+        [0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0],
+        [0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0]
+      ],
+      wifi: [
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+        [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+        [0,1,1,0,0,0,0,0,0,0,0,0,0,1,1,0],
+        [1,1,0,0,0,1,1,1,1,1,1,0,0,0,1,1],
+        [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+        [0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0],
+        [0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0],
+        [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      ],
+      battery: [
+        [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+        [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,1,0,1,1,1,1,0,1,0,0,0,0],
+        [0,0,0,0,1,0,1,1,1,1,0,1,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,1,0,1,1,1,1,0,1,0,0,0,0],
+        [0,0,0,0,1,0,1,1,1,1,0,1,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,1,0,1,1,1,1,0,1,0,0,0,0],
+        [0,0,0,0,1,0,1,1,1,1,0,1,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      ],
+      lock: [
+        [0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0],
+        [0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0],
+        [0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0],
+        [0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0],
+        [0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0],
+        [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+        [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,0,0,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,0],
+        [0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,0,0,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,0,0,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+        [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      ],
+      heart: [
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,0],
+        [0,1,1,1,1,1,1,0,0,1,1,1,1,1,1,0],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+        [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+        [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+        [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+        [0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0],
+        [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      ]
+    };
+
+    let selectedColor = colors[0];
+    let currentTool = 'brush';
+    let currentTemplate = 'bugdroid';
+    let showGuide = true;
+    let isDrawing = false;
+    let gridData = Array(16).fill(0).map(() => Array(16).fill(null));
+
+    const paletteEl = document.getElementById('palette');
+    const gridEl = document.getElementById('pixel-grid');
+    const miniCanvas = document.getElementById('mini-canvas');
+    const miniCtx = miniCanvas.getContext('2d');
+
+    function initPalette() {
+      colors.forEach((c, idx) => {
+        const div = document.createElement('div');
+        div.className = 'swatch' + (idx === 0 ? ' active' : '');
+        div.style.backgroundColor = c;
+        div.onclick = () => {
+          selectedColor = c;
+          setTool('brush');
+          document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+          div.classList.add('active');
+        };
+        paletteEl.appendChild(div);
+      });
+    }
+
+    function setTool(tool) {
+      currentTool = tool;
+      document.getElementById('tool-brush').classList.toggle('active', tool === 'brush');
+      document.getElementById('tool-eraser').classList.toggle('active', tool === 'eraser');
+    }
+
+    function paintFromPoint(clientX, clientY) {
+      const target = document.elementFromPoint(clientX, clientY);
+      if (target && target.classList.contains('pixel')) {
+        const r = parseInt(target.dataset.r, 10);
+        const c = parseInt(target.dataset.c, 10);
+        paintCell(r, c);
+      }
+    }
+
+    function buildGrid() {
+      gridEl.innerHTML = '';
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 16; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'pixel';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+
+          cell.addEventListener('mousedown', () => {
+            isDrawing = true;
+            paintCell(r, c);
+          });
+          cell.addEventListener('mouseenter', () => {
+            if (isDrawing) paintCell(r, c);
+          });
+
+          gridEl.appendChild(cell);
+        }
+      }
+
+      gridEl.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        isDrawing = true;
+        const touch = e.touches[0];
+        paintFromPoint(touch.clientX, touch.clientY);
+      }, { passive: false });
+
+      gridEl.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!isDrawing) return;
+        const touch = e.touches[0];
+        paintFromPoint(touch.clientX, touch.clientY);
+      }, { passive: false });
+
+      window.addEventListener('mouseup', () => isDrawing = false);
+      window.addEventListener('touchend', () => isDrawing = false);
+      renderGrid();
+    }
+
+    function paintCell(r, c) {
+      const nextColor = currentTool === 'brush' ? selectedColor : null;
+      if (gridData[r][c] === nextColor) return;
+      gridData[r][c] = nextColor;
+      renderGrid();
+    }
+
+    function renderGrid() {
+      const cells = gridEl.children;
+      const guideMap = templates[currentTemplate];
+      miniCtx.clearRect(0, 0, 16, 16);
+
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 16; c++) {
+          const idx = r * 16 + c;
+          const cell = cells[idx];
+          const color = gridData[r][c];
+
+          cell.style.backgroundColor = color || '#ffffff';
+          cell.classList.toggle('colored', Boolean(color));
+          cell.classList.toggle('guide', showGuide && guideMap[r][c] === 1);
+
+          if (color) {
+            miniCtx.fillStyle = color;
+            miniCtx.fillRect(c, r, 1, 1);
+          }
+        }
+      }
+    }
+
+    function loadTemplate(name) {
+      currentTemplate = name;
+      clearGrid();
+    }
+
+    function toggleGuide() {
+      showGuide = !showGuide;
+      const btn = document.getElementById('btn-guide');
+      btn.textContent = showGuide ? '👁️ Calque : ON' : '👁️ Calque : OFF';
+      btn.classList.toggle('active', showGuide);
+      renderGrid();
+    }
+
+    function clearGrid() {
+      gridData = Array(16).fill(0).map(() => Array(16).fill(null));
+      renderGrid();
+    }
+
+    function fillTemplateColors() {
+      const guideMap = templates[currentTemplate];
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 16; c++) {
+          if (guideMap[r][c] === 1) {
+            gridData[r][c] = selectedColor;
+          }
+        }
+      }
+      renderGrid();
+    }
+
+    initPalette();
+    buildGrid();
+  </script>
+</body>
+</html>
